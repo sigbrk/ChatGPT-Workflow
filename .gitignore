@@ -1,0 +1,7 @@
+# Local extension packages
+/*.zip
+/*.xpi
+
+# Python test caches
+__pycache__/
+*.pyc

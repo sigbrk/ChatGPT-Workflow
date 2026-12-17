@@ -14,65 +14,37 @@ For version-specific changes, compatibility limitations and historical test resu
 
 ## Build / package the Firefox or Zen extension
 
-There is no compilation, bundler, Node.js or npm dependency to install. An XPI is a standard ZIP archive containing the extension files, with `manifest.json` at the archive root (not inside an enclosing project folder).
+Requires only Python 3.9+ (and Git for pulling updates). No compilation, npm or third-party Python packages.
 
-### From Git (recommended)
+From an existing clone, update and package in one command:
 
-Install Git if needed, then run in Terminal (macOS/Linux, or Git Bash on Windows):
+```sh
+git pull --ff-only && python3 tools/package-preview.py chatgpt-workflow-install.zip
+```
+
+For the first build:
 
 ```sh
 git clone https://github.com/sigbrk/ChatGPT-Workflow.git
 cd ChatGPT-Workflow
-git archive --format=zip --output=../chatgpt-workflow.xpi HEAD manifest.json icon.svg src
+python3 tools/package-preview.py chatgpt-workflow-install.zip
 ```
 
-The output is `chatgpt-workflow.xpi` in the parent directory of the cloned repository. The archive contains the committed files at `HEAD` only. To package a newer committed version from an existing clone, run `git pull --ff-only` first and repeat the archive command. To package a specific tag or commit, replace `HEAD` with that ref.
+The script also works from an extracted GitHub source ZIP or with uncommitted local edits. It packages the current working tree, including only `manifest.json`, `icon.svg` and runtime files under `src/`. The manifest is at the archive root. The ZIP is validated before replacing any existing package.
 
-### From a downloaded source ZIP or uncommitted local edits
-
-Alternatively, use GitHub's **Code → Download ZIP**, extract it, and open Terminal in the extracted directory containing `manifest.json`. On macOS/Linux (with the standard `zip` utility), run:
-
-```sh
-# Replace the previous local build, if one exists.
-rm -f ../chatgpt-workflow-local.xpi
-zip -r ../chatgpt-workflow-local.xpi manifest.json icon.svg src -x '*/.DS_Store' '*/._*'
-```
-
-This includes current working-tree files, even uncommitted edits. Do not compress the enclosing project folder in Finder or use GitHub's unmodified source ZIP as the XPI: the manifest must be at the archive root. The packaging commands deliberately omit the README, changelog, Git metadata and tests. The resulting XPI can also be named with a `.zip` extension for temporary loading; changing the extension does not sign it.
-
-### Verify the package
-
-For the Git build (substitute the local build filename if applicable):
-
-```sh
-unzip -t ../chatgpt-workflow.xpi
-unzip -Z1 ../chatgpt-workflow.xpi
-```
-
-Check that the integrity test passes and the archive includes these root-level entries:
-
-```text
-manifest.json
-icon.svg
-src/
-  background.js
-  content.js
-  ...
-```
-
-These commands create an **unsigned** extension. Packaging alone does not make it eligible for permanent installation in a browser that requires Mozilla signatures.
+The output path is relative to the current directory (or an absolute path). Use `chatgpt-workflow-install.xpi` instead if your browser's file picker requires XPI. Both formats contain the same unsigned extension.
 
 ## Install for testing
 
 1. Open `about:debugging#/runtime/this-firefox` in Firefox or Zen.
-2. Click **Load Temporary Add-on** and select the newly built `chatgpt-workflow.xpi` (or `chatgpt-workflow-local.xpi`). Alternatively select `manifest.json` directly in the cloned/extracted source directory; no archive is needed for temporary installation.
+2. Click **Load Temporary Add-on** and select the newly built `chatgpt-workflow-install.zip` (or `chatgpt-workflow-install.xpi`). Alternatively select `manifest.json` directly in the cloned/extracted source directory; no archive is needed for temporary installation.
 3. Reload any already-open `https://chatgpt.com` tabs.
 4. Verify that **ChatGPT Workflow** appears under Temporary Extensions. The extension attempts to open an installation confirmation tab and adds an ON badge to its toolbar icon.
 5. On ChatGPT, open a conversation and look for Workflow in the upper-right corner, just below the native chat header, or click the extension icon and check the diagnostics. The popup distinguishes the background process, the page script, and the count of recognized messages.
 
 ## Updating an existing installation
 
-Build the updated XPI using the commands above. For a permanent installation on a browser that accepts the package's signature status, open `about:addons` → gear menu → **Install Add-on From File**, select the XPI, and install over the existing extension (do not uninstall it first). For a temporary installation, load the updated XPI again from `about:debugging`. Then refresh ChatGPT. The add-on ID `chatgpt-workflow@local.tools`, permissions and existing storage keys are unchanged. If you previously had to restart Zen after installation, the same may be necessary for the update. This package remains unsigned.
+Run the update-and-package command above. Use the `.xpi` filename if required by your browser. For a permanent installation on a browser that accepts the package's signature status, open `about:addons` → gear menu → **Install Add-on From File**, select the package, and install over the existing extension (do not uninstall it first). For a temporary installation, load the updated package again from `about:debugging`. Then refresh ChatGPT. The add-on ID `chatgpt-workflow@local.tools`, permissions and existing storage keys are unchanged. If you previously had to restart Zen after installation, the same may be necessary for the update. This package remains unsigned.
 
 ## Installation troubleshooting
 
