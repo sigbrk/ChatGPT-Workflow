@@ -91,6 +91,23 @@
     if (typeof m.content?.text==='string') return !!m.content.text.trim() || !!m.metadata?.attachments?.length;
     return !!m.content || !!m.metadata?.attachments?.length;
   }
+  // An exchange starts with a visible user prompt. Multiple visible reply
+  // records (e.g. generated images plus text) belong to that same exchange.
+  // Pending prompts and leading assistant-only content remain navigable but
+  // do not inflate the count of prompt/reply pairs.
+  function groupExchanges(entries) {
+    const groups = [];
+    let current = null, number = 0;
+    for (const [i,entry] of entries.entries()) {
+      const target = {...entry, fraction: entries.length > 1 ? i/(entries.length-1) : 0};
+      if (entry.role === 'user' || !current) {
+        current = {key:entry.key, number:entry.role==='user'?++number:null, prompt:entry.role==='user'?target:null, replies:[]};
+        groups.push(current);
+      }
+      if (entry.role === 'assistant') current.replies.push(target);
+    }
+    return groups;
+  }
   function summarize(payload, records) {
     const path = completeBranch(payload);
     if (!path) return null;
@@ -119,7 +136,9 @@
       if(preview.length>120) preview=preview.slice(0,119)+'…';
       entries.push({key:rec.role+':'+m.id,role:rec.role,label:preview || (m.author.role==='tool'?'Generated image':rec.role==='user'?'Prompt with attachment or media':'Assistant response')});
     }
-    return {user,assistant,total:user+assistant,active,entries,title:typeof payload.title==='string'?payload.title.slice(0,500):null};
+    const exchanges = groupExchanges(entries);
+    const pairs = exchanges.filter(x=>x.prompt && x.replies.length).length;
+    return {user,assistant,total:user+assistant,active,entries,exchanges,pairs,title:typeof payload.title==='string'?payload.title.slice(0,500):null};
   }
   // Flat history is ordered by the selected branch. Preserve its metadata
   // even when paginated, but never call a single page the full conversation.
@@ -369,21 +388,38 @@
       }
     }
   }
-  function historyRow(records,rows,key) {
+  function historyRecord(records,key) {
+    if(typeof key!=='string') return null;
     const raw=key.slice(key.indexOf(':')+1), target=records.get(raw);
-    if (!target || target.hidden || key!==target.role+':'+raw) return null;
-    const matches=rows.filter(row=>{
-      if(row.role!==target.role || !row.el.isConnected || row.el.closest('[hidden],[aria-hidden="true"],[inert]')) return false;
-      for(const group of idGroups(row)) {
-        if(!group.some(k=>records.has(k))) continue;
-        const found=group.map(k=>records.get(k));
-        if(found.some(r=>!r||r.role!==row.role)) return false;
-        const visible=new Set(found.filter(r=>!r.hidden));
-        return visible.size===1 && visible.has(target);
-      }
-      return false;
-    });
+    return target && !target.hidden && key===target.role+':'+raw ? target : null;
+  }
+  function exactHistoryRecord(records,row) {
+    if(!row.el.isConnected || row.el.closest('[hidden],[aria-hidden="true"],[inert]')) return null;
+    for(const group of idGroups(row)) {
+      if(!group.some(k=>records.has(k))) continue;
+      const found=group.map(k=>records.get(k));
+      if(found.some(r=>!r||r.role!==row.role)) return null;
+      const visible=new Set(found.filter(r=>!r.hidden));
+      return visible.size===1 ? visible.values().next().value : null;
+    }
+    return null;
+  }
+  function historyRow(records,rows,key) {
+    const target=historyRecord(records,key);
+    if(!target) return null;
+    const matches=rows.filter(row=>row.role===target.role && exactHistoryRecord(records,row)===target);
     return matches.length===1?matches[0]:null;
+  }
+  // Match local marks by backend identity or an unambiguous mounted DOM alias.
+  // Unknown aliases from unloaded history are intentionally not guessed.
+  function historyMarks(records,rows,keys) {
+    const marked=new Set();
+    if(!records) return marked;
+    for(const key of keys) { const rec=historyRecord(records,key); if(rec) marked.add(rec); }
+    for(const row of rows) if(keys.has(row.key)) {
+      const rec=exactHistoryRecord(records,row); if(rec) marked.add(rec);
+    }
+    return marked;
   }
   function timestampForRow(records,row) {
     for (const group of idGroups(row)) {
@@ -536,7 +572,7 @@
       // Hide the previous total while a newly discovered message is being
       // reconciled with the backend. Historical remounts do not invalidate it.
       if([...pending].some(k=>!records.has(k))) return null;
-      const {user,assistant,total,title}=summary; return {user,assistant,total,title};
+      const {user,assistant,total,pairs,title}=summary; return {user,assistant,total,pairs,title};
     }
     function retry(){ if(!chat||!visible())return; blocked=false; manual=true; tries=0; schedule(); }
     function report(rows) {
@@ -544,7 +580,7 @@
       const attrCounts={};
       for(const name of ['data-message-id','data-chatgpt-search-message-ids','data-dil-source-message-id','data-dil-message-id','data-chatgpt-selection-message-id','data-message-model-slug']) attrCounts[name]=assistant.filter(r=>attrs(r,name).length).length;
       const matches=assistant.map(r=>recordForRow(records,r));
-      return {version:'0.4.13',...diagnostic,blocked,busy,assistantRows:assistant.length,withIds:assistant.filter(r=>rowIds(r).length).length,records:uniqueRecords.length,recordsWithModel:uniqueRecords.filter(r=>r.resolved||r.model).length,recordsWithEffort:uniqueRecords.filter(r=>r.effort).length,matchedRows:matches.filter(Boolean).length,matchedWithModel:matches.filter(r=>r?.model||r?.resolved).length,matchedWithEffort:matches.filter(r=>r?.effort).length,userRows:users.length,assistantRowsWithTime:assistant.filter(r=>timestampForRow(records,r)!==null).length,userRowsWithTime:users.filter(r=>timestampForRow(records,r)!==null).length,attributeCounts:attrCounts};
+      return {version:'0.4.15',...diagnostic,blocked,busy,assistantRows:assistant.length,withIds:assistant.filter(r=>rowIds(r).length).length,records:uniqueRecords.length,recordsWithModel:uniqueRecords.filter(r=>r.resolved||r.model).length,recordsWithEffort:uniqueRecords.filter(r=>r.effort).length,matchedRows:matches.filter(Boolean).length,matchedWithModel:matches.filter(r=>r?.model||r?.resolved).length,matchedWithEffort:matches.filter(r=>r?.effort).length,userRows:users.length,assistantRowsWithTime:assistant.filter(r=>timestampForRow(records,r)!==null).length,userRowsWithTime:users.filter(r=>timestampForRow(records,r)!==null).length,attributeCounts:attrCounts};
     }
     function forRow(row){
       const result=label(recordForRow(records,row),pageMetadata(row));
@@ -552,14 +588,14 @@
       else if(diagnostic.stage==='complete'&&!recordForRow(records,row)) result.title+='\nNo unambiguous message ID match in returned history.';
       return result;
     }
-    return {sync,retry,reset,report,forRow,countFor,entriesFor:target=>countFor(target)?summaries.get(records).entries:null,recordsFor:target=>target===chat&&current()===chat?records:null,timeForRow:row=>{
+    return {sync,retry,reset,report,forRow,countFor,entriesFor:target=>countFor(target)?summaries.get(records).entries:null,exchangesFor:target=>countFor(target)?summaries.get(records).exchanges:null,recordsFor:target=>target===chat&&current()===chat?records:null,timeForRow:row=>{
       const ms=timestampForRow(records,row), rec=recordForRow(records,row);
       if(ms!==null)return formatTime(ms,rec?.source==='codex-turn'?'Codex task turn timestamp':rec?.source?.startsWith('image-')?'image tool message create_time':undefined);
       const times=[...new Set(['data-message-created-at','data-message-create-time','data-message-timestamp','data-created-at'].map(k=>taskTime(row.el.getAttribute(k))).filter(Number.isFinite))];
       return times.length===1?formatTime(times[0],'explicit message timestamp attribute'):null;
     }};
   }
-  const api={metadata,history,taskHistory,historyRow,messageEntries:records=>summaries.get(records)?.entries||null,messageCount:records=>{const s=summaries.get(records);return s?{user:s.user,assistant:s.assistant,total:s.total}:null;},fingerprint,taskTime,prettyModel,prettyEffort,label,rowIds,pageMetadata,recordFor,recordForRow,idGroups,creationTime,formatTime,timestampForRow,load,controller};
+  const api={metadata,history,taskHistory,historyRow,historyRecord,historyMarks,groupExchanges,exchangeEntries:records=>summaries.get(records)?.exchanges||null,exchangeCount:records=>summaries.get(records)?.pairs??null,messageEntries:records=>summaries.get(records)?.entries||null,messageCount:records=>{const s=summaries.get(records);return s?{user:s.user,assistant:s.assistant,total:s.total}:null;},fingerprint,taskTime,prettyModel,prettyEffort,label,rowIds,pageMetadata,recordFor,recordForRow,idGroups,creationTime,formatTime,timestampForRow,load,controller};
   if(typeof module==='object'&&module.exports)module.exports=api;
   root.CGWModelLabels=api;
 })(globalThis);

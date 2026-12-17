@@ -102,8 +102,8 @@
     const bar = el('div', { 'data-cgw-ui': '', 'data-cgw-bar': '', role: 'group', 'aria-label': 'Message workflow controls' });
     const summary = el('span');
     const model = el('span', {'data-cgw-ui': '', 'data-cgw-model-label': '', role: 'group', 'aria-label': 'Message metadata', hidden: ''});
-    const primary = button('Resolve', e => primaryAction(row.el, e.shiftKey));
-    const secondary = button('Start range', e => rangeAction(row.el, e.shiftKey));
+    const primary = inlineButton('Resolve', e => primaryAction(row.el, e.shiftKey));
+    const secondary = inlineButton('Start range', e => rangeAction(row.el, e.shiftKey));
     const bookmark = button('', () => toggleBookmark(row.el));
     bookmark.setAttribute('data-cgw-bookmark', '');
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -119,6 +119,11 @@
     return record;
   }
   function setText(node, text) { if (node.textContent !== text) node.textContent = text; }
+  function inlineButton(text, fn, title) {
+    const node = button('', fn, title);
+    D.setInlineText(node, text);
+    return node;
+  }
   function setAttr(node, key, value) {
     if (value == null) { if (node.hasAttribute(key)) node.removeAttribute(key); }
     else if (node.getAttribute(key) !== value) node.setAttribute(key, value);
@@ -136,7 +141,7 @@
     }
     for (const [index, [kind, text, title]] of fields.entries()) {
       const pill = existing.get(kind) || el('span', {'data-cgw-meta-pill': kind});
-      setText(pill, text); setAttr(pill, 'title', title);
+      D.setInlineText(pill, text); setAttr(pill, 'title', title);
       const at = item.model.children[index] || null;
       if (pill !== at) item.model.insertBefore(pill, at);
     }
@@ -149,17 +154,17 @@
     const wanted=new Set(hosts);
     for(const [host,badge] of countBadges) if(!wanted.has(host)||badge.parentElement!==host) { badge.remove();countBadges.delete(host); }
     if(count) {
-      const title=`${count.total} messages in the active conversation branch: ${count.user} user prompts, ${count.assistant} assistant replies. Includes resolved and unloaded history; excludes hidden tool/reasoning records and alternate branches. Count reflects the latest full history response.`;
+      const title=`${count.pairs} ${count.pairs===1?'exchange':'exchanges'} in the active conversation branch (${count.user} prompts, ${count.assistant} replies; ${count.user-count.pairs} unanswered prompts). One exchange per prompt with at least one visible reply. Includes resolved and unloaded history; excludes hidden tool/reasoning records and alternate branches. Count reflects the latest full history response, not remaining context.`;
       for(const host of hosts) {
         let badge=countBadges.get(host);
         if(!badge) { badge=el('span',{'data-cgw-ui':'','data-cgw-message-count':''});countBadges.set(host,badge);host.append(badge); }
-        setText(badge,count.total.toLocaleString());setAttr(badge,'title',title);setAttr(badge,'aria-label',title);
+        D.setInlineText(badge,count.pairs.toLocaleString(),title);setAttr(badge,'title',title);
       }
-      if(ui) { setText(ui.countBadge, count.total.toLocaleString()+' msgs');setAttr(ui.countBadge,'title',title+' Click to open the message navigator.'); }
+      if(ui) { setText(ui.countBadge, count.pairs.toLocaleString()+(count.pairs===1?' exchange':' exchanges'));setAttr(ui.countBadge,'title',title+' Click to open the exchange navigator.'); }
     }
     if(ui) {
       ui.countBadge.hidden=!count && !navigationOpen;
-      if(!count && navigationOpen) setText(ui.countBadge,'Messages');
+      if(!count && navigationOpen) setText(ui.countBadge,'Exchanges');
     }
     return !!count || navigationOpen;
   }
@@ -213,8 +218,8 @@
       setAttr(row.shell, 'data-cgw-start', S.rangeStart === row.key ? '' : null);
       if (group) for (const node of row.aux) nextAux.add(node);
       item.summary.hidden = !group?.head && !resolved;
-      setText(item.summary, group?.head ? `${group.run.length} resolved ${group.run.length === 1 ? 'message' : 'messages'}` : resolved ? 'Resolved (shown)' : '');
-      setText(item.primary, resolved ? 'Restore' : 'Resolve');
+      D.setInlineText(item.summary, group?.head ? `${group.run.length} resolved ${group.run.length === 1 ? 'message' : 'messages'}` : resolved ? 'Resolved (shown)' : '');
+      D.setInlineText(item.primary, resolved ? 'Restore' : 'Resolve');
       item.summary.title = group?.head ? 'Consecutive currently loaded resolved messages' : '';
       item.primary.title = resolved ? 'Remove the resolved mark and show the message(s)' : S.config.pairResolve ? 'Resolve this prompt/response pair when both are adjacent and loaded. Shift-click to resolve just this message.' : 'Collapse this message locally';
       item.primary.disabled = S.busy;
@@ -235,7 +240,7 @@
       setAttr(item.resume, 'aria-label', resumeLabel); setAttr(item.resume, 'aria-pressed', String(isResume));
       item.resume.title = isResume ? 'Resume point (click to clear)' : 'Resume here later';
       item.secondary.disabled = S.busy;
-      setText(item.secondary, S.rangeStart === row.key ? 'Cancel range' : S.rangeStart ? 'Resolve to here' : 'Start range');
+      D.setInlineText(item.secondary, S.rangeStart === row.key ? 'Cancel range' : S.rangeStart ? 'Resolve to here' : 'Start range');
       item.secondary.title = S.rangeStart ? 'Select the other end of the loaded range. Shift-click to keep the exact endpoints.' : 'Select the first message of a range';
     }
     for (const node of hiddenAux) if (!nextAux.has(node)) node.removeAttribute('data-cgw-aux-hidden');
@@ -313,8 +318,8 @@
   function createSectionControl(section) {
     const heading = section.heading;
     const controls = el('span', { 'data-cgw-ui': '', 'data-cgw-section-controls': '', role: 'group', 'aria-label': 'Section workflow controls' });
-    const primary = button('Complete', () => sectionAction(heading, false));
-    const reopen = button('Reopen', () => sectionAction(heading, true), 'Mark this section incomplete and show its body');
+    const primary = inlineButton('Complete', () => sectionAction(heading, false));
+    const reopen = inlineButton('Reopen', () => sectionAction(heading, true), 'Mark this section incomplete and show its body');
     const resume = resumeButton(() => toggleSectionResume(heading));
     resume.setAttribute('data-cgw-section-resume', '');
     controls.append(primary, reopen, resume); heading.append(controls);
@@ -337,7 +342,7 @@
       const done = S.config.sections && S.completed.has(section.key);
       const expanded = S.revealSections || S.expandedSections.has(section.key);
       setAttr(heading, 'data-cgw-section-done', done ? '' : null);
-      setText(item.primary, !done ? 'Complete' : expanded ? '✓ Done · Collapse' : '✓ Done · Expand');
+      D.setInlineText(item.primary, !done ? 'Complete' : expanded ? '✓ Done · Collapse' : '✓ Done · Expand');
       item.primary.title = !done ? 'Mark this section complete and collapse its contents' : expanded ? 'Collapse this completed section' : 'Temporarily show this completed section';
       setAttr(item.primary, 'aria-expanded', done ? String(expanded) : null);
       item.primary.hidden = !S.config.sections || !section.body.length;
@@ -475,7 +480,7 @@
     S.jumpKey = S.config.messages && S.resolved.has(key) && !S.reveal ? key : null;
     const token = ++jumpToken, epoch = S.epoch;
     const alive = () => token === jumpToken && epoch === S.epoch && validCurrent() && S.config[feature];
-    const report = S.navReport = { version: '0.4.13', kind: record.section ? 'heading' : feature === 'workpoints' ? 'resume-message' : feature==='messageCount'?'navigator':'bookmark', status: 'searching', probes: 0, landChecks: 0 };
+    const report = S.navReport = { version: '0.4.15', kind: record.section ? 'heading' : feature === 'workpoints' ? 'resume-message' : feature==='messageCount'?'navigator':'bookmark', status: 'searching', probes: 0, landChecks: 0 };
     const started = performance.now(), deadline = started + 32000;
     S.seeking = true; S.notice = ''; updatePanel();
     let success = false;
@@ -589,13 +594,20 @@
   button:disabled { opacity:.45; cursor:default; } [hidden] { display:none !important; }
   .shell { display:flex; flex-direction:column; align-items:flex-end; gap:8px; max-height:calc(100vh - 88px); max-height:calc(100dvh - 88px); }
   .launcher-row { display:flex; gap:6px; align-items:center; }
-  .navigator-panel.navigator { padding:10px; width:min(285px,calc(100vw - 32px)); }
-  .navigator-list { display:flex; flex-direction:column; gap:2px; max-height:min(52vh,480px); overflow:auto; overscroll-behavior:contain; }
-  .navigator-list button { display:flex; gap:8px; align-items:center; min-width:0; border:0; padding:5px 6px; text-align:left; }
-  .navigator-index { font-size:11px; font-variant-numeric:tabular-nums; min-width:24px; text-align:right; opacity:.7; }
-  .navigator-mark { height:4px; width:10px; flex:none; background:currentColor; border-radius:4px; opacity:.4; }
-  .navigator-list button[data-role="user"] .navigator-mark { width:18px; opacity:.9; }
-  .navigator-preview { flex:1; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+  .navigator-panel.navigator { padding:10px; width:min(320px,calc(100vw - 32px)); display:flex; flex-direction:column; }
+  .navigator-list { display:flex; flex-direction:column; gap:2px; min-height:0; max-height:min(52vh,480px); overflow:auto; overscroll-behavior:contain; }
+  .navigator-row { display:flex; align-items:center; flex:0 0 auto; min-width:0; gap:2px; border-radius:7px; }
+  .navigator-row[data-resolved="true"] { opacity:.62; }
+  .navigator-list button { display:flex; gap:6px; align-items:center; min-width:0; border:0; padding:6px 5px; text-align:left; }
+  .navigator-main { flex:1; }
+  .navigator-reply { flex:none; }
+  .navigator-index { font-size:11px; font-variant-numeric:tabular-nums; min-width:24px; text-align:right; opacity:.75; }
+  .navigator-preview { flex:1; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+  .navigator-status { display:inline-flex; align-items:center; flex:none; padding:2px; }
+  .navigator-pending { font-size:10px; opacity:.7; padding-right:5px; flex:none; }
+  .navigator-icon { flex:none; width:14px; height:14px; }
+  .navigator-row .navigator-reply { padding:6px; }
+  .navigator-row .navigator-main:focus-visible,.navigator-row .navigator-reply:focus-visible { outline-offset:-2px; }
   .count-badge { color:CanvasText; background:Canvas; border:1px solid color-mix(in srgb,CanvasText 35%,transparent); font-size:12px; font-weight:600; border-radius:999px; padding:4px 8px; white-space:nowrap; }
   .launcher { flex:none; max-width:100%; overflow-wrap:anywhere; border-radius:999px; padding:8px 13px; box-shadow:0 3px 16px #0002; font-weight:600; }
   .panel, .navigator-panel { background:Canvas; border:1px solid color-mix(in srgb,CanvasText 18%,transparent); border-radius:12px; width:min(345px,calc(100vw - 32px)); max-height:min(73vh,620px); min-height:0; max-width:100%; flex:0 1 auto; overflow:auto; padding:14px; box-shadow:0 8px 32px #0003; }
@@ -721,12 +733,12 @@
       catch (_) { report.hidden = false; report.focus(); report.select(); notify('Copy the selected model report manually.'); }
     }, 'Copy anonymous model metadata diagnostics (no IDs, tokens, or conversation content).');
     const navReport = button('Copy navigation report', async () => {
-      report.value = JSON.stringify(S.navReport || {version:'0.4.13',status:'no-jump-yet'}, null, 2);
+      report.value = JSON.stringify(S.navReport || {version:'0.4.15',status:'no-jump-yet'}, null, 2);
       try { await navigator.clipboard.writeText(report.value); report.hidden = true; notify('Navigation report copied. No message contents or IDs.'); }
       catch (_) { report.hidden = false; report.focus(); report.select(); notify('Copy the selected navigation report manually.'); }
     }, 'Copy anonymous results of the last bookmark or resume jump.');
     const sidebarReport = button('Copy sidebar report', async () => {
-      report.value=JSON.stringify({version:'0.4.13',attempts:sidebarReports},null,2);
+      report.value=JSON.stringify({version:'0.4.15',attempts:sidebarReports},null,2);
       try { await navigator.clipboard.writeText(report.value); report.hidden=true;notify('Sidebar report copied. No titles, URLs or IDs.'); }
       catch (_) { report.hidden=false;report.focus();report.select();notify('Copy the selected sidebar report manually.'); }
     },'Copy anonymous structure and outcome of the last modified-click attempts.');
@@ -738,41 +750,97 @@
     const noChat = el('p', { class: 'muted', hidden: '' }, 'Open a conversation to use message and tree controls.');
     panel.append(header, workpointSection, bookmarkSection, seekingRow, quick, noChat, notice, more);
     const launcher = button('Workflow', () => { if (panelOpen || navigationOpen) cancelJump(); navigationOpen=false; panelOpen = !panelOpen; updatePanel(); }); launcher.className = 'launcher'; launcher.setAttribute('aria-expanded', 'false');
-    const countBadge=button('Messages',()=>{cancelJump();panelOpen=false;navigationOpen=!navigationOpen;S.notice='';updatePanel();});
+    const countBadge=button('Exchanges',()=>{cancelJump();panelOpen=false;navigationOpen=!navigationOpen;S.notice='';updatePanel();});
     countBadge.className='count-badge';countBadge.hidden=true;countBadge.setAttribute('aria-expanded','false');
-    const navigation=el('section',{class:'navigator-panel navigator','aria-label':'Conversation messages',hidden:''});
-    const navHeading=el('div',{class:'header'}), navTitle=el('strong',{},'Messages');
+    const navigation=el('section',{class:'navigator-panel navigator','aria-label':'Conversation exchanges',hidden:''});
+    const navHeading=el('div',{class:'header'}), navTitle=el('strong',{},'Exchanges');
     const navClose=button('Close',()=>{cancelJump();navigationOpen=false;updatePanel();countBadge.focus();});
-    const navList=el('div',{class:'navigator-list','aria-label':'Messages in conversation order'});
+    const navList=el('div',{class:'navigator-list','aria-label':'Exchanges in conversation order'});
     const navNotice=el('p',{class:'muted',role:'status',hidden:''});
     navHeading.append(navTitle,navClose);navigation.append(navHeading,navList,navNotice);
     const launcherRow=el('div',{class:'launcher-row'});launcherRow.append(countBadge,launcher);
     shell.append(launcherRow, panel, navigation); shadow.append(style, shell); document.body.append(widget);
-    ui = { panel, launcher, countBadge, navigation,navTitle,navList,navNotice,navEntries:null,navBusy:null, refreshModels, modelHealth, modelReport, diagnostics, stats, reveal, clear, cancelRange, messageSection, completedSection, sectionStats, revealCompleted, clearCompleted, branchSection, treeList, parentInput, groupOpen, unlink, notice, health, more, maintenance, noChat, bookmarkSection, bookmarkList, seekingRow, quick, workpointSection, noteView, noteEdit, noteEditor, noteInput, noteSave, noteCancel, resumeRow, resumeLink, resumeClear, resumeHint, bookmarkSig: '', treeSig: '' };
+    ui = { panel, launcher, countBadge, navigation,navTitle,navList,navNotice,navSig:null,navBusy:null, refreshModels, modelHealth, modelReport, diagnostics, stats, reveal, clear, cancelRange, messageSection, completedSection, sectionStats, revealCompleted, clearCompleted, branchSection, treeList, parentInput, groupOpen, unlink, notice, health, more, maintenance, noChat, bookmarkSection, bookmarkList, seekingRow, quick, workpointSection, noteView, noteEdit, noteEditor, noteInput, noteSave, noteCancel, resumeRow, resumeLink, resumeClear, resumeHint, bookmarkSig: '', treeSig: '' };
+  }
+  function navigatorIcon(kind) {
+    const paths={reply:'M4 4h16v12H9l-5 4z',resolved:'m5 12 4 4L19 6',bookmark:'M6 4h12v17l-6-4-6 4z',resume:'M5 21V3m0 1h14l-4 5 4 5H5'};
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    for(const [name,value] of Object.entries({viewBox:'0 0 24 24',class:'navigator-icon','aria-hidden':'true'}))svg.setAttribute(name,value);
+    const path=document.createElementNS(svg.namespaceURI,'path');
+    for(const [name,value] of Object.entries({d:paths[kind],fill:'none',stroke:'currentColor','stroke-width':'1.7','stroke-linecap':'round','stroke-linejoin':'round'}))path.setAttribute(name,value);
+    svg.append(path);return svg;
+  }
+  function navigatorStatus(kind,label) {
+    const span=el('span',{class:'navigator-status','data-status':kind,title:label,'aria-label':label,role:'img'});
+    span.append(navigatorIcon(kind));return span;
   }
   function renderNavigator() {
     if(!S.config.messageCount || !S.info) navigationOpen=false;
     ui.navigation.hidden=!navigationOpen;
     setAttr(ui.countBadge,'aria-expanded',String(navigationOpen));
-    if(!navigationOpen) { if(ui.navEntries){ui.navList.replaceChildren();ui.navEntries=null;} return; }
-    const entries=models?.entriesFor(S.info.id);
-    // Leave the last list visible during a jump, even if a remount prompts a
-    // metadata refresh. It must not replace the target with an approximate ID.
-    if(entries!==ui.navEntries && (!S.seeking || entries)) {
-      ui.navEntries=entries;ui.navList.replaceChildren();
-      setText(ui.navTitle,entries?entries.length.toLocaleString()+' messages':'Messages');
-      if(entries) {
+    if(!navigationOpen) {
+      if(ui.navSig!==null){ui.navList.replaceChildren();ui.navSig=null;ui.navBusy=null;}
+      return;
+    }
+    const exchanges=models?.exchangesFor(S.info.id);
+    const records=models?.recordsFor(S.info.id);
+    // Preserve the previous verified list and reading position during a
+    // metadata refresh, but prevent navigation from a stale branch.
+    if(exchanges && records) {
+      const M=CGWModelLabels, rows=S.rows;
+      const resolved=M.historyMarks(records,rows,S.resolved);
+      const bookmarked=M.historyMarks(records,rows,new Set(S.bookmarks.map(b=>b.key)));
+      const flagged=M.historyMarks(records,rows,new Set(S.workpoint.resume?[S.workpoint.resume.key]:[]));
+      const view=exchanges.map(group=>{
+        const messages=[group.prompt,...group.replies].filter(Boolean);
+        const identities=messages.map(e=>M.historyRecord(records,e.key));
+        return {group,resolved:identities.length>0&&identities.every(r=>resolved.has(r)),bookmarked:identities.some(r=>bookmarked.has(r)),flagged:identities.some(r=>flagged.has(r))};
+      });
+      const sig=JSON.stringify(view);
+      const total=exchanges.filter(x=>x.prompt&&x.replies.length).length;
+      setText(ui.navTitle,total.toLocaleString()+(total===1?' exchange':' exchanges'));
+      if(sig!==ui.navSig) {
+        const list=ui.navList, oldTop=list.scrollTop;
+        const follow=ui.navSig===null||list.scrollHeight-list.clientHeight-oldTop<=16;
+        // Use geometry relative to the scroll viewport; offsetTop alone can
+        // refer to a different positioned ancestor.
+        const listTop=list.getBoundingClientRect().top;
+        const first=follow?null:[...list.children].find(n=>n.getBoundingClientRect().bottom>listTop);
+        const anchorKey=first?.dataset.exchangeKey, anchorOffset=first?first.getBoundingClientRect().top-listTop:0;
         const fragment=document.createDocumentFragment();
-        entries.forEach((entry,i)=>{
-          const b=button('',()=>jumpToRecord(C.bookmarkRecord({...entry,fraction:entries.length>1?i/(entries.length-1):0}), 'messageCount'),(entry.role==='user'?'Prompt: ':'Reply: ')+entry.label);
-          b.setAttribute('data-role',entry.role);b.setAttribute('aria-label',`${i+1}. ${b.title}`);
-          b.append(el('span',{class:'navigator-index'},String(i+1)),el('span',{class:'navigator-mark','aria-hidden':'true'}),el('span',{class:'navigator-preview'},entry.label));
-          b.disabled=S.seeking;fragment.append(b);
-        });ui.navList.append(fragment);
+        for(const {group,resolved,bookmarked,flagged} of view) {
+          const reply=group.replies.at(-1), primary=group.prompt||reply;
+          if(!primary)continue;
+          const number=group.number===null?'—':String(group.number);
+          const row=el('div',{class:'navigator-row','data-exchange-key':group.key,'data-resolved':String(resolved)});
+          const name=(group.prompt?'Prompt: ':'Reply: ')+primary.label;
+          const jump=target=>jumpToRecord(C.bookmarkRecord(target),'messageCount');
+          const b=button('',()=>jump(primary),name);
+          b.className='navigator-main';b.setAttribute('aria-label',`${number}. ${name}`);
+          b.append(el('span',{class:'navigator-index'},number),el('span',{class:'navigator-preview'},primary.label));
+          row.append(b);
+          if(resolved)row.append(navigatorStatus('resolved','Resolved exchange'));
+          if(bookmarked)row.append(navigatorStatus('bookmark','Contains bookmarked message'));
+          if(flagged)row.append(navigatorStatus('resume','Contains resume point'));
+          if(group.prompt&&reply) {
+            const label='Reply: '+reply.label;
+            const r=button('',()=>jump(reply),label+(group.replies.length>1?' (last of '+group.replies.length+' reply records)':''));
+            r.className='navigator-reply';r.setAttribute('aria-label',`${number}. ${label}`);r.append(navigatorIcon('reply'));row.append(r);
+          } else if(group.prompt)row.append(el('span',{class:'navigator-pending',title:'Awaiting a visible response'},'Pending'));
+          fragment.append(row);
+        }
+        list.replaceChildren(fragment);ui.navSig=sig;ui.navBusy=null;
+        if(follow)list.scrollTop=list.scrollHeight;
+        else {
+          const next=[...list.children].find(n=>n.dataset.exchangeKey===anchorKey);
+          if(next)list.scrollTop+=next.getBoundingClientRect().top-list.getBoundingClientRect().top-anchorOffset;
+          else list.scrollTop=oldTop;
+        }
       }
     }
-    if(ui.navBusy!==S.seeking) {ui.navBusy=S.seeking;for(const b of ui.navList.querySelectorAll('button'))b.disabled=S.seeking;}
-    const notice=S.seeking?'Finding message… (Close to cancel)':S.notice || (!entries?'Full active-branch history unavailable.':'');
+    const disabled=S.seeking||!exchanges;
+    if(ui.navBusy!==disabled){ui.navBusy=disabled;for(const b of ui.navList.querySelectorAll('button'))b.disabled=disabled;}
+    const notice=S.seeking?'Finding message… (Close to cancel)':S.notice||(!exchanges?'Full active-branch history updating or unavailable.':'');
     setText(ui.navNotice,notice);ui.navNotice.hidden=!notice;
   }
   function updatePanel() {

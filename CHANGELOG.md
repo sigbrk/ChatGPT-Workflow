@@ -2,6 +2,21 @@
 
 Version history for ChatGPT Workflow. See [README.md](README.md) for packaging, installation and usage.
 
+## Changes in 0.4.15 — clean response copying
+
+- Section buttons (Complete, Reopen, Done/Expand/Collapse), message workflow controls, resolution summaries, model/effort/timestamp pills and the inline exchange counter are rendered from attributes rather than message text nodes. Their text is excluded from DOM-based response copying, and the inline UI is nonselectable. Native message text and native copy actions are left untouched.
+- Buttons retain accessible names, click handlers, focus styles and titles. The floating Workflow panel and selectable report text are unchanged. No new permissions or network access.
+- Verification: 72 Node tests passed; JavaScript and Python fixture syntax checked. Added an offline browser copy regression fixture (native-style copy, manual selection and section state changes). Chromium's binary was unavailable in the execution environment, so browser fixtures and authenticated Firefox/Zen behavior remain unverified.
+
+## Changes in 0.4.14 — exchange navigator
+
+- Count one exchange per visible user prompt with at least one visible reply on the active branch. Multi-record answers (including image plus text) count once. An unanswered prompt appears as a Pending row without increasing the pair count; leading assistant-only content is unnumbered and excluded from the pair count. The badge tooltip retains raw prompt and reply totals.
+- One chronological row per prompt. Click its text to jump to the prompt; click the reply icon to jump to the last visible reply in that exchange. Hover over the icon for the reply preview. Entirely resolved exchanges are dimmed with a checkmark; bookmark and resume icons indicate marks on any member, including heading resume points. Local marks are matched by exact backend IDs or unambiguous mounted DOM aliases; unknown aliases in unloaded history cannot be inferred.
+- Opening the navigator always scrolls to the newest row. New history follows the bottom if you are already there; while reading older entries, refreshes preserve the visible anchor where possible. During an unavailable history refresh, the previous list stays visible with its jump buttons disabled until fresh metadata arrives.
+- Existing count setting, storage, permissions and exact-ID navigation are unchanged. The count is not an estimate of remaining context, and Codex Cloud counts remain unsupported. A reply target in an unidentifiable/unloaded layout may still be unreachable. Live Zen validation remains outstanding.
+
+- Verification: 71 Node tests and 71 PASS checks across 14 offline Chromium fixture suites, including updated long-list and mark-indicator tests. The sidebar test now derives the expected diagnostic version from the manifest. No live authenticated browser testing.
+
 ## Changes in 0.4.13 — message count and navigator
 
 - A small count pill beside recognizable active conversation titles, plus an upper-right count button next to Workflow. Hover for prompt and response subtotals. The count includes resolved and unloaded history on the selected branch, visible image results, and attachment-only prompts; it excludes hidden reasoning and internal tool records and discarded branches. It counts history message records rather than prompt–response exchanges. Multi-part displayed replies may contain more than one record.

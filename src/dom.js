@@ -664,7 +664,7 @@
     for (const n of [...scope.querySelectorAll('*')].slice(0,12000)) for(const k of n.getAttributeNames()) {
       if (/^data-(?:message|turn|thread|conversation|task|item|codex|work|response|author|role|agent|transcript|markdown|content|chatgpt|test|app-shell)(?:-[a-z]+){0,9}$/.test(k) && k.length<=70) inventory[k]=(inventory[k]||0)+1;
     }
-    return { version: '0.4.13', surface:context?.surface || 'chat', markerCounts, markerInventory:inventory, generatedImageGalleries:scope.querySelectorAll(GALLERY).length, cloudContentCandidates:context?.surface==='codex-cloud'?cloudProbe():undefined, loaded: rows.length, resolvedLoaded: selected.length, resolvedTotal: resolved.size,
+    return { version: '0.4.15', surface:context?.surface || 'chat', markerCounts, markerInventory:inventory, generatedImageGalleries:scope.querySelectorAll(GALLERY).length, cloudContentCandidates:context?.surface==='codex-cloud'?cloudProbe():undefined, loaded: rows.length, resolvedLoaded: selected.length, resolvedTotal: resolved.size,
       visiblePlaceholders: rows.filter(r => r.shell.getAttribute('data-cgw-collapsed') === 'head' && r.shell.getClientRects().length).length,
       rows: sample.map(r => {
         const path = [];
@@ -677,5 +677,15 @@
         return { role: r.role, resolved: resolved.has(r.key), adjacent: r.adjacentToPrevious, exchangeSize: r.exchange?.members.length || null, path };
       }) };
   }
-  root.CGWDOM = { countTitleHosts, turns, conversationScope, setContext, cloudProbe, modelLabelHost, sections, headingText, destination, navigationTarget, sidebarGestureReport, branchAction, branchKind, moreForRow, visibleControl, isMore, label, layoutReport };
+  // Keep labels visible and accessible, but out of textContent/innerText
+  // when native copy actions read a message. CSS paints the attribute.
+  // Only call this for extension-owned text-only leaves.
+  function setInlineText(node, text, accessibleLabel = text) {
+    if (node.getAttribute('data-cgw-inline-label') !== text) node.setAttribute('data-cgw-inline-label', text);
+    if (accessibleLabel) {
+      if (node.getAttribute('aria-label') !== accessibleLabel) node.setAttribute('aria-label', accessibleLabel);
+    } else if (node.hasAttribute('aria-label')) node.removeAttribute('aria-label');
+    if (node.textContent) node.textContent = '';
+  }
+  root.CGWDOM = { setInlineText, countTitleHosts, turns, conversationScope, setContext, cloudProbe, modelLabelHost, sections, headingText, destination, navigationTarget, sidebarGestureReport, branchAction, branchKind, moreForRow, visibleControl, isMore, label, layoutReport };
 })(globalThis);

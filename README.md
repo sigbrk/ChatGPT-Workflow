@@ -1,4 +1,4 @@
-# ChatGPT Workflow 0.4.13
+# ChatGPT Workflow 0.4.15
 
 An unsigned, source-available WebExtension for desktop Firefox 115+ and compatible Zen builds. No build step, package installation, account API token, or server is needed.
 
@@ -7,7 +7,7 @@ An unsigned, source-available WebExtension for desktop Firefox 115+ and compatib
 - Cmd/Ctrl-click and middle-click navigation, including recognized sidebar destinations and conversation branching.
 - Resolve prompt–response pairs or ranges, complete Markdown sections, and automatically collapse recognized pre-response disclosures.
 - Message bookmarks, heading/message resume points, and private per-conversation next-action notes.
-- Model, reasoning effort and timestamp pills; message count and conversation navigator where complete history is available.
+- Model, reasoning effort and timestamp pills; exchange count and conversation navigator where complete history is available. Inline workflow labels are excluded from copied response text.
 - Bulk cleanup by date with mandatory project protection and a separate saved-file review. Chat deletion is irreversible; review candidates before confirming. See [cleanup details and limitations](CHANGELOG.md#changes-in-030--bulk-cleanup-by-date).
 
 For version-specific changes, compatibility limitations and historical test results, see [CHANGELOG.md](CHANGELOG.md).
@@ -21,7 +21,7 @@ There is no compilation, bundler, Node.js or npm dependency to install. An XPI i
 Install Git if needed, then run in Terminal (macOS/Linux, or Git Bash on Windows):
 
 ```sh
-git clone https://github.com/KRIEGER-04/ChatGPT-Workflow.git
+git clone https://github.com/sigbrk/ChatGPT-Workflow.git
 cd ChatGPT-Workflow
 git archive --format=zip --output=../chatgpt-workflow.xpi HEAD manifest.json icon.svg src
 ```
@@ -137,7 +137,7 @@ This is a local development build, not a verified production release. The DOM ad
 
 ## Tests
 
-The current GitHub checkout contains the runtime source only; the historical test fixtures are not checked in. The following commands apply to a full development source distribution that includes `tests/`. They are not required to build the XPI.
+The repository includes offline test fixtures. They are not required to build the XPI.
 
 ```sh
 node --test tests/*.test.js
@@ -156,6 +156,7 @@ python tests/navigation_regression_test.py
 python tests/sidebar_navigation_test.py
 python tests/surfaces_test.py
 python tests/message_count_test.py
+python tests/inline_copy_test.py
 ```
 
 The Node suite exercises URL safety, ranges, resolution persistence, section identity and completion storage, graph/cycle logic, concurrent writes, native branch correlation in new/same tabs, an event-order race, manual linking and same-container grouping using mocked browser APIs. The optional Chromium test uses an isolated about:blank HTML fixture, a test-only URL getter and mocked extension APIs. It checks both DOM layouts, Cmd/Ctrl/middle-click, native action preservation, range collapse, temporary reveal, remount, simulated SPA URL change, group restore, branch action, tree navigation and disabling controls. Section fixtures cover code, prose, tables, sibling and nested heading boundaries, independent nested completion, duplicate headings, both supported message layouts, temporary expansion, remounting, conversation changes, unrelated heading insertion, cross-tab storage updates, and independently disabling/clearing completion marks. Additional tests cover 14 existing resolved marks, nested shared exchange wrappers, selection chips, reasoning and action bars, empty vertical spacing, detached sibling controls, automatic pairing, modifier override, settings, and barriers from virtual spacers/unidentified turns. New measured-turn tests include unlabeled native controls, detached action strips inside height-measured containers, hidden duplicate timelines, partial resolution, unloaded measured rows and a privacy-filtered layout report. Cleanup tests cover date cutoffs, pagination, project/unknown exclusion, shared projects, changed membership, unavailable inventory, exact reviewed IDs, file project exclusion, account switching, cancellation, rate limits and explicit confirmation. The separate offline cleanup UI fixture checks the date-filtered scan, selection and typed confirmation, a newly moved project chat, and independent file soft-deletion. No real ChatGPT account or real Firefox/Zen extension runtime was tested. The bookmark fixtures exercise independent settings, local previews, per-chat storage, resolved-target reveal, virtual remounting, bounded failure, cancellation, and the compact panel. Before relying on it, smoke-test the features in your own browser.

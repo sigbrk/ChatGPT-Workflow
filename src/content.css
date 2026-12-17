@@ -129,3 +129,16 @@ button[data-cgw-resume][aria-pressed="true"] [data-cgw-flag] { fill:currentColor
   font:600 11px/1.5 system-ui,sans-serif !important; color:inherit; white-space:nowrap;
   font-variant-numeric:tabular-nums; text-decoration:none;
 }
+
+/* Inline workflow UI is visual, not part of the message's copied text.
+   Scope only to injected controls, not the native message or floating panel. */
+:is([data-cgw-bar], [data-cgw-section-controls], [data-cgw-model-label],
+    [data-cgw-time-only], [data-cgw-message-count]),
+:is([data-cgw-bar], [data-cgw-section-controls], [data-cgw-model-label],
+    [data-cgw-time-only], [data-cgw-message-count]) * {
+  -webkit-user-select: none !important;
+  user-select: none !important;
+}
+[data-cgw-inline-label]::before {
+  content: attr(data-cgw-inline-label);
+}

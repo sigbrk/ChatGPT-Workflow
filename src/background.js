@@ -241,7 +241,7 @@ async function handle(msg, sender) {
   if (msg.type === 'diagnostics') {
     if (!sender.url?.startsWith(browser.runtime.getURL(''))) verifySender(sender);
     await settings();
-    return { version: browser.runtime.getManifest?.().version || '0.4.13', sessionStorage: !!session };
+    return { version: browser.runtime.getManifest?.().version || '0.4.15', sessionStorage: !!session };
   }
   if (msg.type === 'settings' && sender.url?.startsWith(browser.runtime.getURL(''))) {
     if (msg.values) {
@@ -362,7 +362,7 @@ browser.tabs.onRemoved.addListener(id => watch(async () => {
 }));
 
 // A visible installation confirmation, independent of the ChatGPT content DOM.
-console.info('[CGW] Background started (0.4.13)');
+console.info('[CGW] Background started (0.4.15)');
 if (browser.browserAction) {
   browser.browserAction.setBadgeText({ text: 'ON' }).catch(console.warn);
   browser.browserAction.setBadgeBackgroundColor({ color: '#236a44' }).catch(console.warn);
